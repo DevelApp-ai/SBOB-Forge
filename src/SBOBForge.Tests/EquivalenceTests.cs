@@ -180,6 +180,20 @@ public class EquivalenceTests
                     Assert.Empty(ir.Egress);
                     Assert.Empty(ir.Ingress);
                     break;
+                case "exec-native-argv":
+                    // The exec-args complement with the C-native execv* exact-argv mask
+                    // as the canonical shape (TDS 5.2 M5): fully-literal argv keeps
+                    // exact args, no wildcards. Direct-exec families only — cpp's
+                    // shell-mediated exec surface stays out (the exec-args cpp
+                    // exclusion in reverse). php joins: its literal command split
+                    // yields the same exact argv.
+                    var nativeExec = Assert.Single(ir.Execs);
+                    Assert.Equal("/usr/bin/git", nativeExec.Path);
+                    Assert.Equal(new[] { "/usr/bin/git", "fetch" }, nativeExec.Args);
+                    Assert.Empty(ir.Opens);
+                    Assert.Empty(ir.Egress);
+                    Assert.Empty(ir.Ingress);
+                    break;
                 case "argv0-anchor-exec":
                     // TDS 5.2 argv0-anchoring: a literal argv[0] with non-constant
                     // later args lowers to the anchored zero-or-more wildcard form
