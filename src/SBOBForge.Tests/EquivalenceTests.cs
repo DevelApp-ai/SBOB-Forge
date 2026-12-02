@@ -180,6 +180,22 @@ public class EquivalenceTests
                     Assert.Empty(ir.Egress);
                     Assert.Empty(ir.Ingress);
                     break;
+                case "shell-exec":
+                    // TDS 7.2 shell lowering: shell-mediated APIs lower to a fixed
+                    // /bin/sh -c <literal command> exec entry (the execShell rule family:
+                    // python os.system, js/ts child_process.exec, c system/popen,
+                    // cpp std::system). Honest exclusions: php/powershell/java lower
+                    // literals to first-token argv (execTokens), csharp/go have only
+                    // direct-exec rules, bash has no generic command rule — see the
+                    // scenario README. Constant strings only: dynamic commands are
+                    // RCE-shaped quarantine sites, the negative corpus's job.
+                    var shellExec = Assert.Single(ir.Execs);
+                    Assert.Equal("/bin/sh", shellExec.Path);
+                    Assert.Equal(new[] { "/bin/sh", "-c", "echo ready" }, shellExec.Args);
+                    Assert.Empty(ir.Opens);
+                    Assert.Empty(ir.Egress);
+                    Assert.Empty(ir.Ingress);
+                    break;
                 case "https-egress":
                     Assert.Empty(ir.Execs);
                     Assert.Empty(ir.Opens);
