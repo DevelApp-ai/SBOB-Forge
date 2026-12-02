@@ -1,0 +1,14 @@
+{
+  "packageType": "generic",
+  "packageName": "example/equiv-argv0-anchor-exec",
+  "packageVersion": "1.0.0",
+  "namespace": "develapp",
+  "targetOs": "linux",
+  "architectures": [ "amd64" ],
+  "sutGlobs": [ "sut/**" ],
+  "testGlobs": [ "tests/**" ],
+  "execPathPolicy": {
+    "git": "/usr/bin/git"
+  },
+  "allowParseError": []
+}
