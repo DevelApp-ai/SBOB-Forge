@@ -157,7 +157,7 @@ public class EquivalenceTests
                     AssertExpected(ir, opens: (path: "/etc/app/config.json", flags: new[] { "O_RDONLY" }));
                     Assert.Empty(ir.Coverage.Quarantined);
                     break;
-                                case "open-rw":
+                case "open-rw":
                     // TDS 7.2 "read-write" lowering row: each language's modal read-write
                     // open form lowers to a bare O_RDWR on the literal path — FileMode.Open
                     // (csharp), "r+" mode strings (js/ts/python/php), os.O_RDWR (go),
@@ -166,7 +166,7 @@ public class EquivalenceTests
                     // (no read-write mode switch) — see the scenario README.
                     AssertExpected(ir, opens: (path: "/var/lib/app/session.db", flags: new[] { "O_RDWR" }));
                     break;
-case "open-append":
+                case "open-append":
                     AssertExpected(ir, opens: (path: "/var/log/app.log", flags: new[] { "O_WRONLY", "O_CREAT", "O_APPEND" }));
                     break;
                 case "open-write-truncate":
