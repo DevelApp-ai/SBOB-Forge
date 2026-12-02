@@ -180,6 +180,24 @@ public class EquivalenceTests
                     Assert.Empty(ir.Egress);
                     Assert.Empty(ir.Ingress);
                     break;
+                case "argv0-anchor-exec":
+                    // TDS 5.2 argv0-anchoring: a literal argv[0] with non-constant
+                    // later args lowers to the anchored zero-or-more wildcard form
+                    // [argv0, ⋯⋯], with the bare name resolved through execPathPolicy
+                    // (never the host PATH). Fully-dynamic argv[0] quarantines — the
+                    // negative corpus's job, never a variant. Anchored families:
+                    // Process.Start (csharp), ProcessBuilder (java), subprocess*
+                    // PartialList (python), exec.Command (go), execFile (js/ts),
+                    // execvp plain-argv (c), the git command word (bash), the call
+                    // operator (powershell). Honest exclusions: php (execTokens has
+                    // no anchored form), cpp (shell-mediated exec only) — scenario README.
+                    var anchored = Assert.Single(ir.Execs);
+                    Assert.Equal("/usr/bin/git", anchored.Path);
+                    Assert.Equal(new[] { "/usr/bin/git", "\u22EF\u22EF" }, anchored.Args);
+                    Assert.Empty(ir.Opens);
+                    Assert.Empty(ir.Egress);
+                    Assert.Empty(ir.Ingress);
+                    break;
                 case "shell-exec":
                     // TDS 7.2 shell lowering: shell-mediated APIs lower to a fixed
                     // /bin/sh -c <literal command> exec entry (the execShell rule family:
