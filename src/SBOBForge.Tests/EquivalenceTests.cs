@@ -144,6 +144,15 @@ public class EquivalenceTests
             var ir = output.Ir;
             switch (scenario)
             {
+                case "dir-create":
+                    // TDS 7.2 "directory ops" lowering row: the canonical directory-creation
+                    // API of each participating language lowers to one O_DIRECTORY|O_CREAT
+                    // open on the literal directory path. Honest exclusions (no native
+                    // catalog rule): js/ts (no fs.mkdir* rule), powershell (New-Item not
+                    // cataloged), bash (no command-word directory rule) — see the scenario
+                    // README.
+                    AssertExpected(ir, opens: (path: "/var/lib/app/data", flags: new[] { "O_DIRECTORY", "O_CREAT" }));
+                    break;
                 case "open-read":
                     AssertExpected(ir, opens: (path: "/etc/app/config.json", flags: new[] { "O_RDONLY" }));
                     Assert.Empty(ir.Coverage.Quarantined);
