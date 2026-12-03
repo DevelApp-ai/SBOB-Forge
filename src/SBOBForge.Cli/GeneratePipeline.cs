@@ -242,13 +242,13 @@ public static class GeneratePipeline
                 case BehaviorPrimitive.Connect:
                 {
                     var provenance = new List<Provenance> { new(testId, file, line, ResolutionTier.Literal, lowered.CatalogRuleId) };
-                    egress.Add(new NetEvent(lowered.DnsName ?? "", Array.Empty<string>(), lowered.Port, lowered.Protocol, NetDirection.Egress, ResolutionTier.Literal, provenance));
+                    egress.Add(NetEventFromLowered(lowered, NetDirection.Egress, provenance));
                     break;
                 }
                 case BehaviorPrimitive.Listen:
                 {
                     var provenance = new List<Provenance> { new(testId, file, line, ResolutionTier.Literal, lowered.CatalogRuleId) };
-                    ingress.Add(new NetEvent(lowered.DnsName ?? "", Array.Empty<string>(), lowered.Port, lowered.Protocol, NetDirection.Ingress, ResolutionTier.Literal, provenance));
+                    ingress.Add(NetEventFromLowered(lowered, NetDirection.Ingress, provenance));
                     break;
                 }
             }
@@ -582,6 +582,40 @@ public static class GeneratePipeline
         return (config.ExecPathPolicy[target], ResolutionTier.Pattern);
     }
 
+    /// <summary>
+    /// Literal Connect/Listen → NetEvent. An IPv4-literal host lands in
+    /// ipAddresses with no dnsNames — the dns/ip split is uniform across every
+    /// catalog's egress family (TDS 5.2, 14.3 egress-ip-literal). IPv6 literals
+    /// quarantine at lowering time and never reach this seam.
+    /// </summary>
+    private static NetEvent NetEventFromLowered(LoweredInvocation lowered, NetDirection direction, IReadOnlyList<Provenance> provenance)
+    {
+        var host = lowered.DnsName ?? "";
+        return IsIpv4Literal(host)
+            ? new NetEvent("", new[] { host }, lowered.Port, lowered.Protocol, direction, ResolutionTier.Literal, provenance)
+            : new NetEvent(host, Array.Empty<string>(), lowered.Port, lowered.Protocol, direction, ResolutionTier.Literal, provenance);
+    }
+
+    /// <summary>Strict IPv4 literal: exactly four dot-separated decimal octets, each 0-255.</summary>
+    private static bool IsIpv4Literal(string host)
+    {
+        if (host.Length is < 7 or > 15) return false;
+        var parts = host.Split('.');
+        if (parts.Length != 4) return false;
+        foreach (var part in parts)
+        {
+            if (part.Length is < 1 or > 3) return false;
+            var octet = 0;
+            foreach (var ch in part)
+            {
+                if (ch is < '0' or > '9') return false;
+                octet = octet * 10 + (ch - '0');
+            }
+            if (octet > 255) return false;
+        }
+        return true;
+    }
+
     private static string EmitProvenance(BehaviorIr ir)
     {
         var sb = new StringBuilder();
@@ -597,7 +631,7 @@ public static class GeneratePipeline
         foreach (var o in ir.Opens)
             foreach (var p in o.Provenance) Row("open", o.Path, p);
         foreach (var n in ir.Egress)
-            foreach (var p in n.Provenance) Row("egress", n.DnsName, p);
+            foreach (var p in n.Provenance) Row("egress", n.DnsName.Length > 0 ? n.DnsName : string.Join(",", n.IpAddresses), p);
         foreach (var n in ir.Ingress)
             foreach (var p in n.Provenance) Row("ingress", n.DnsName.Length > 0 ? n.DnsName : ":" + n.Port, p);
         return sb.ToString();
