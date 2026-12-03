@@ -60,9 +60,11 @@ internal sealed class CxxParserCore
     private readonly Dictionary<string, string> _nsAliases = new(StringComparer.Ordinal);
     private string? _ns;
 
-    // per-body hoisting state (sin_port = htons(N) / sin_addr.s_addr = inet_addr("ip"))
+    // per-body hoisting state (sin_port = htons(N) / sin_addr.s_addr = inet_addr("ip") /
+    // socket(AF_INET, SOCK_DGRAM, …) / hints.ai_socktype = SOCK_DGRAM → UDP marker)
     private CallArg? _hoistedPort;
     private CallArg? _hoistedIp;
+    private bool? _hoistedUdp;
 
     internal CxxParserCore(bool isCpp) { _isCpp = isCpp; }
 
@@ -586,6 +588,7 @@ internal sealed class CxxParserCore
         var varTypes = new Dictionary<string, string>(StringComparer.Ordinal);
         _hoistedPort = null;
         _hoistedIp = null;
+        _hoistedUdp = null;
         ParseBlock(invocations, varTypes);
         return invocations;
     }
@@ -788,6 +791,10 @@ internal sealed class CxxParserCore
         Take();
         if (!IsOp("(")) return;
         var args = CollectArgs(invocations, varTypes);
+        // socket(AF_INET, SOCK_DGRAM, …): mark the body's subsequent connect()/getaddrinfo() UDP
+        // (documented M5 decision — the socket-kind analog of the sin_port/sin_addr hoists).
+        if (name == "socket" && args.Count >= 2)
+            _hoistedUdp = args[1].Kind == ArgKind.Identifier && args[1].Value == "SOCK_DGRAM";
         ApplyHoists(name, args);
         invocations.Add(new InvocationDecl(null, name, line, args));
     }
@@ -832,12 +839,17 @@ internal sealed class CxxParserCore
         invocations.Add(new InvocationDecl(receiver, method, line, margs));
     }
 
-    /// <summary>connect/listen receive the hoisted socket literals as synthetic named args (documented M5 decision).</summary>
+    /// <summary>connect/listen receive the hoisted socket literals as synthetic named args; a SOCK_DGRAM socket()/ai_socktype hint attaches a synthetic named protocol arg to the subsequent connect()/getaddrinfo() (documented M5 decision).</summary>
     private void ApplyHoists(string method, List<CallArg> args)
     {
-        if (method is not ("connect" or "listen")) return;
-        if (_hoistedIp is not null) args.Add(new CallArg(_hoistedIp.Kind, _hoistedIp.Value, "host"));
-        if (_hoistedPort is not null) args.Add(new CallArg(_hoistedPort.Kind, _hoistedPort.Value, "port"));
+        if (method is not ("connect" or "listen" or "getaddrinfo")) return;
+        if (method is "connect" or "listen")
+        {
+            if (_hoistedIp is not null) args.Add(new CallArg(_hoistedIp.Kind, _hoistedIp.Value, "host"));
+            if (_hoistedPort is not null) args.Add(new CallArg(_hoistedPort.Kind, _hoistedPort.Value, "port"));
+        }
+        if (_hoistedUdp == true && method is ("connect" or "getaddrinfo"))
+            args.Add(new CallArg(ArgKind.Literal, "UDP", "protocol"));
     }
 
     /// <summary>Recognize `X.sin_port = htons(N)` / `X.sin_addr.s_addr = inet_addr("ip")` and hoist the literal.</summary>
@@ -871,6 +883,17 @@ internal sealed class CxxParserCore
             _hoistedIp = new CallArg(ArgKind.Literal, ip.Text);
             _pos = j + 5;
             if (IsOp(";")) Take();
+            return true;
+        }
+        // X.ai_socktype = SOCK_DGRAM; (UDP hint for the subsequent getaddrinfo)
+        int k = _pos + 1;
+        if (MatchDotField(k, "ai_socktype", out k)
+            && _toks[k] is { Type: Tt.Op, Text: "=" }
+            && _toks[k + 1] is { Type: Tt.Ident } sockType
+            && _toks[k + 2] is { Type: Tt.Op, Text: ";" })
+        {
+            _hoistedUdp = sockType.Text == "SOCK_DGRAM";
+            _pos = k + 3;
             return true;
         }
         return false;

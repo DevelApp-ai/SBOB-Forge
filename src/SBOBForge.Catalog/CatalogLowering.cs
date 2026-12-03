@@ -796,7 +796,7 @@ public static class CatalogLowering
             "curl command has no absolute http(s) URL argument");
     }
 
-    /// <summary>nc host port: first two literal non-option args; any dynamic argument quarantines.</summary>
+    /// <summary>nc [-u] host port: first two literal non-option args; any dynamic argument quarantines; a literal -u flag lowers protocol UDP.</summary>
     private static LoweredInvocation LowerShNc(CatalogRule rule, InvocationDecl inv, Func<CallArg, CallArg?>? substitute)
     {
         var literals = new List<string>();
@@ -817,7 +817,7 @@ public static class CatalogLowering
         return new LoweredInvocation(
             rule.Id, LiftOutcome.Event, BehaviorPrimitive.Connect,
             null, Array.Empty<string>(), Array.Empty<string>(), true,
-            operands[0].ToLowerInvariant(), port, ProtocolTcp, NetDirection.Egress, null, null);
+            operands[0].ToLowerInvariant(), port, literals.Contains("-u") ? "UDP" : ProtocolTcp, NetDirection.Egress, null, null);
     }
 
     /// <summary>ssh host: first literal non-option arg, default port 22 (rule defaultPort).</summary>
@@ -973,7 +973,7 @@ public static class CatalogLowering
             null, null, "", NetDirection.Egress, null, null);
     }
 
-    /// <summary>getaddrinfo(host, service): literal host, numeric service; NULL service → port unknown (TDS 5.2 M5).</summary>
+    /// <summary>getaddrinfo(host, service): literal host, numeric service; NULL service → port unknown (TDS 5.2 M5). The parser's SOCK_DGRAM hint (ai_socktype hoist) attaches a named protocol arg → protocol UDP.</summary>
     private static LoweredInvocation LowerCGetAddrInfo(CatalogRule rule, InvocationDecl inv, Func<CallArg, CallArg?>? substitute)
     {
         var host = Arg(inv, 0);
@@ -1006,10 +1006,10 @@ public static class CatalogLowering
         return new LoweredInvocation(
             rule.Id, LiftOutcome.Event, BehaviorPrimitive.Connect,
             null, Array.Empty<string>(), Array.Empty<string>(), true,
-            resolvedHost.Value.ToLowerInvariant(), port, ProtocolTcp, NetDirection.Egress, null, null);
+            resolvedHost.Value.ToLowerInvariant(), port, NamedProtocol(inv, substitute) ?? ProtocolTcp, NetDirection.Egress, null, null);
     }
 
-    /// <summary>connect(fd, …): the parser attaches hoisted sin_addr/sin_port literals as named host/port args (documented M5 modeling decision).</summary>
+    /// <summary>connect(fd, …): the parser attaches hoisted sin_addr/sin_port literals as named host/port args (documented M5 modeling decision); a SOCK_DGRAM socket() setup attaches a named protocol arg → protocol UDP.</summary>
     private static LoweredInvocation LowerCxConnect(CatalogRule rule, InvocationDecl inv, Func<CallArg, CallArg?>? substitute)
     {
         string? host = null;
@@ -1033,7 +1033,18 @@ public static class CatalogLowering
         return new LoweredInvocation(
             rule.Id, LiftOutcome.Event, BehaviorPrimitive.Connect,
             null, Array.Empty<string>(), Array.Empty<string>(), true,
-            host.ToLowerInvariant(), port, ProtocolTcp, NetDirection.Egress, null, null);
+            host.ToLowerInvariant(), port, NamedProtocol(inv, substitute) ?? ProtocolTcp, NetDirection.Egress, null, null);
+    }
+
+    /// <summary>Named "protocol" arg (C/C++ SOCK_DGRAM socket-kind/ai_socktype hoist): "UDP" when present, null otherwise.</summary>
+    private static string? NamedProtocol(InvocationDecl inv, Func<CallArg, CallArg?>? substitute)
+    {
+        foreach (var a in inv.Args)
+        {
+            if (!a.IsNamed("protocol")) continue;
+            return Resolve(a, substitute).Value == "UDP" ? "UDP" : null;
+        }
+        return null;
     }
 
     /// <summary>listen(fd, backlog): the parser attaches the hoisted sin_port literal as the named port arg (documented M5 modeling decision).</summary>

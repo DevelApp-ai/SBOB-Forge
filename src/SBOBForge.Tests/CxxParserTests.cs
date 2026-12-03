@@ -225,6 +225,49 @@ public class CxxParserTests
     }
 
     [Fact]
+    public void C_SockDgramMarksConnectAndGetAddrInfoUdp()
+    {
+        var model = ParseC("""
+            #include <sys/socket.h>
+            #include <netdb.h>
+
+            int send_beacon(struct sockaddr_in *peer)
+            {
+                int fd = socket(AF_INET, SOCK_DGRAM, 0);
+                peer->sin_port = htons(514);
+                peer->sin_addr.s_addr = inet_addr("syslog.example.com");
+                return connect(fd, (struct sockaddr *)peer, sizeof(*peer));
+            }
+
+            int resolve_udp(struct addrinfo *hints)
+            {
+                hints->ai_socktype = SOCK_DGRAM;
+                return getaddrinfo("syslog.example.com", "514", hints, NULL);
+            }
+
+            int dial_tcp(struct sockaddr_in *peer)
+            {
+                int fd = socket(AF_INET, SOCK_STREAM, 0);
+                peer->sin_port = htons(443);
+                peer->sin_addr.s_addr = inet_addr("api.example.com");
+                return connect(fd, (struct sockaddr *)peer, sizeof(*peer));
+            }
+            """);
+        var global = Assert.Single(model.Types, t => t.Name == "<global>");
+        var send = Assert.Single(global.Methods, m => m.Name == "send_beacon");
+        var connect = Assert.Single(send.Invocations, i => i.Method == "connect");
+        Assert.Equal("UDP", Assert.Single(connect.Args, a => a.IsNamed("protocol")).Value);
+
+        var resolve = Assert.Single(global.Methods, m => m.Name == "resolve_udp");
+        var ga = Assert.Single(resolve.Invocations, i => i.Method == "getaddrinfo");
+        Assert.Equal("UDP", Assert.Single(ga.Args, a => a.IsNamed("protocol")).Value);
+
+        var tcp = Assert.Single(global.Methods, m => m.Name == "dial_tcp");
+        var tcpConnect = Assert.Single(tcp.Invocations, i => i.Method == "connect");
+        Assert.DoesNotContain(tcpConnect.Args, a => a.IsNamed("protocol"));
+    }
+
+    [Fact]
     public void C_CallsInsideControlClausesAreCollected()
     {
         var model = ParseC("""
