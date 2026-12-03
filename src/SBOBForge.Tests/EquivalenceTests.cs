@@ -366,6 +366,41 @@ public class EquivalenceTests
                         new[] { "caller-data-path", "caller-data-path-php" }));
                     Assert.Empty(ir.Coverage.Quarantined);
                     break;
+                case "exec-path-policy":
+                    // TDS §9: bare exec names are never resolved against the
+                    // host PATH — the committed execPathPolicy table is the only
+                    // lift. The mapped name (git → /usr/bin/git) emits the same
+                    // tier-P exec everywhere; the unmapped bare name
+                    // (helper-tool) emits NO exec and leaves only the tier-Q
+                    // §9 quarantine row, which never reaches the profile, so
+                    // the SBoBs stay byte-identical. Bash is the positive-only
+                    // variant: its catalog recognizes `git` as the only exec
+                    // command word, so the negative site is not expressible.
+                    Assert.Empty(ir.Opens);
+                    Assert.Empty(ir.Egress);
+                    Assert.Empty(ir.Ingress);
+                    var mapped = Assert.Single(ir.Execs);
+                    Assert.Equal("/usr/bin/git", mapped.Path);
+                    Assert.Equal(new[] { "/usr/bin/git", "status" }, mapped.Args);
+                    // Tier: Pattern where the bare name lifts through the
+                    // policy; the C-native exact-argv mask anchors argv[0] to
+                    // the absolute path, so c is Literal by design (#58 shape).
+                    Assert.Contains(mapped.Tier, new[] { ResolutionTier.Pattern, ResolutionTier.Literal });
+                    if (output.Lang == "bash")
+                    {
+                        Assert.Empty(ir.Coverage.Quarantined);
+                    }
+                    else
+                    {
+                        Assert.NotEmpty(ir.Coverage.Quarantined);
+                        Assert.All(ir.Coverage.Quarantined, q =>
+                        {
+                            Assert.Equal(BehaviorPrimitive.Exec, q.Primitive);
+                            Assert.Contains("helper-tool", q.Reason);
+                            Assert.Contains("execPathPolicy", q.Reason);
+                        });
+                    }
+                    break;
                 case "dynamic-open-quarantine":
                     // The interpolated/identifier path must fail closed identically: no
                     // emitted open for it in any language, exactly one quarantined Open
