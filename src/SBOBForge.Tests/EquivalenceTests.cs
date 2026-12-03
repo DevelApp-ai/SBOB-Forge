@@ -245,6 +245,21 @@ public class EquivalenceTests
                     Assert.Equal(8080, ingress.Port);
                     Assert.Equal("TCP", ingress.Protocol);
                     break;
+                case "udp-egress":
+                    // TDS 5.2/7.2: UDP-capable egress APIs keep protocol: UDP —
+                    // net.Dial("udp", host:port) (go), the SOCK_DGRAM socket-kind
+                    // hoist on connect(2) (c/cpp), nc -u (bash). Honest exclusions
+                    // (no native UDP egress rule in v1): csharp, java, js, ts,
+                    // python, php, powershell — see the scenario README.
+                    Assert.Empty(ir.Execs);
+                    Assert.Empty(ir.Opens);
+                    Assert.Empty(ir.Ingress);
+                    var udp = Assert.Single(ir.Egress);
+                    Assert.Equal("syslog.example.com", udp.DnsName);
+                    Assert.Equal(514, udp.Port);
+                    Assert.Equal("UDP", udp.Protocol);
+                    Assert.Empty(ir.Coverage.Quarantined);
+                    break;
                 case "dynamic-open-quarantine":
                     // The interpolated/identifier path must fail closed identically: no
                     // emitted open for it in any language, exactly one quarantined Open

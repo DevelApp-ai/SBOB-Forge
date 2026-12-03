@@ -130,6 +130,36 @@ public class CCatalogTests
     }
 
     [Fact]
+    public void ConnectAndGetAddrInfoHonorTheUdpProtocolHoist()
+    {
+        // SOCK_DGRAM socket()/ai_socktype hint → synthetic named protocol arg → protocol UDP (TDS 5.2 M5)
+        var udp = Lower(null, "connect",
+            new CallArg(ArgKind.Identifier, "3"),
+            new CallArg(ArgKind.Expression, ""),
+            new CallArg(ArgKind.Literal, "syslog.example.com", "host"),
+            new CallArg(ArgKind.Literal, "514", "port"),
+            new CallArg(ArgKind.Literal, "UDP", "protocol"));
+        Assert.Equal(BehaviorPrimitive.Connect, udp!.Primitive);
+        Assert.Equal("syslog.example.com", udp.DnsName);
+        Assert.Equal(514, udp.Port);
+        Assert.Equal("UDP", udp.Protocol);
+
+        // without the hoist the TCP default is unchanged
+        var tcp = Lower(null, "connect",
+            new CallArg(ArgKind.Identifier, "3"),
+            new CallArg(ArgKind.Literal, "syslog.example.com", "host"),
+            new CallArg(ArgKind.Literal, "514", "port"));
+        Assert.Equal("TCP", tcp!.Protocol);
+
+        var resolvedUdp = Lower(null, "getaddrinfo",
+            CallArg.Literal("syslog.example.com"), CallArg.Literal("514"),
+            new CallArg(ArgKind.Literal, "UDP", "protocol"));
+        Assert.Equal("UDP", resolvedUdp!.Protocol);
+        Assert.Equal("syslog.example.com", resolvedUdp.DnsName);
+        Assert.Equal(514, resolvedUdp.Port);
+    }
+
+    [Fact]
     public void ListenRequiresHoistedPort()
     {
         var hoisted = Lower(null, "listen",
@@ -261,6 +291,23 @@ public class CppCatalogTests
             new CallArg(ArgKind.Literal, "8080", "port"));
         Assert.Equal(BehaviorPrimitive.Listen, listen!.Primitive);
         Assert.Equal(8080, listen.Port);
+    }
+
+    [Fact]
+    public void ConnectHonorsTheUdpProtocolHoist()
+    {
+        var udp = Lower(null, "connect",
+            new CallArg(ArgKind.Identifier, "3"),
+            new CallArg(ArgKind.Literal, "syslog.example.com", "host"),
+            new CallArg(ArgKind.Literal, "514", "port"),
+            new CallArg(ArgKind.Literal, "UDP", "protocol"));
+        Assert.Equal("UDP", udp!.Protocol);
+
+        var tcp = Lower(null, "connect",
+            new CallArg(ArgKind.Identifier, "3"),
+            new CallArg(ArgKind.Literal, "syslog.example.com", "host"),
+            new CallArg(ArgKind.Literal, "514", "port"));
+        Assert.Equal("TCP", tcp!.Protocol);
     }
 
     [Fact]

@@ -66,12 +66,27 @@ public class BashCatalogTests
         Assert.Equal(BehaviorPrimitive.Connect, nc!.Primitive);
         Assert.Equal("db.internal", nc.DnsName);
         Assert.Equal(5432, nc.Port);
+        Assert.Equal("TCP", nc.Protocol);
 
         // ssh host → default port 22 (TDS 7.2)
         var ssh = Lower(null, "ssh", CallArg.Literal("deploy.internal"), CallArg.Literal("systemctl status app"));
         Assert.Equal(BehaviorPrimitive.Connect, ssh!.Primitive);
         Assert.Equal("deploy.internal", ssh.DnsName);
         Assert.Equal(22, ssh.Port);
+    }
+
+    [Fact]
+    public void NcDashULowersToUdpEgress()
+    {
+        // nc -u host port → protocol UDP (TDS 7.2 bash row); without -u the TCP default is unchanged
+        var udp = Lower(null, "nc", CallArg.Literal("-u"), CallArg.Literal("syslog.example.com"), CallArg.Literal("514"));
+        Assert.Equal(BehaviorPrimitive.Connect, udp!.Primitive);
+        Assert.Equal("syslog.example.com", udp.DnsName);
+        Assert.Equal(514, udp.Port);
+        Assert.Equal("UDP", udp.Protocol);
+
+        var tcp = Lower(null, "nc", CallArg.Literal("syslog.example.com"), CallArg.Literal("514"));
+        Assert.Equal("TCP", tcp!.Protocol);
     }
 
     [Fact]
