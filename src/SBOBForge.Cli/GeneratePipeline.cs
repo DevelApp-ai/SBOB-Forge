@@ -583,14 +583,18 @@ public static class GeneratePipeline
     }
 
     /// <summary>
-    /// Literal Connect/Listen → NetEvent. An IPv4-literal host lands in
-    /// ipAddresses with no dnsNames — the dns/ip split is uniform across every
-    /// catalog's egress family (TDS 5.2, 14.3 egress-ip-literal). IPv6 literals
-    /// quarantine at lowering time and never reach this seam.
+    /// Literal Connect/Listen → NetEvent. DNS constants normalize through the
+    /// shared <see cref="DnsName"/> normalizer HERE (lowercase invariant, IDN
+    /// → punycode, FQDN trailing dot stripped — TDS 7.2), so every catalog's
+    /// lowering converges regardless of its own case handling (14.3
+    /// dns-normalization). An IPv4-literal host lands in ipAddresses with no
+    /// dnsNames — the dns/ip split is uniform across every catalog's egress
+    /// family (TDS 5.2, 14.3 egress-ip-literal). IPv6 literals quarantine at
+    /// lowering time and never reach this seam.
     /// </summary>
     private static NetEvent NetEventFromLowered(LoweredInvocation lowered, NetDirection direction, IReadOnlyList<Provenance> provenance)
     {
-        var host = lowered.DnsName ?? "";
+        var host = DnsName.Normalize(lowered.DnsName);
         return IsIpv4Literal(host)
             ? new NetEvent("", new[] { host }, lowered.Port, lowered.Protocol, direction, ResolutionTier.Literal, provenance)
             : new NetEvent(host, Array.Empty<string>(), lowered.Port, lowered.Protocol, direction, ResolutionTier.Literal, provenance);

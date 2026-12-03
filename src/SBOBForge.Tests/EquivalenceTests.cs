@@ -278,6 +278,23 @@ public class EquivalenceTests
                     Assert.Equal("TCP", ip.Protocol);
                     Assert.Empty(ir.Coverage.Quarantined);
                     break;
+                case "dns-normalization":
+                    // TDS 7.2 "DNS constants": mixed case + IDN host (Bücher.Example)
+                    // converges at the shared pipeline normalizer — lowercase
+                    // invariant, IDN → punycode, FQDN trailing dot stripped — so
+                    // no catalog's own case or IDN rules can leak into dnsNames.
+                    // The https-egress cohort participates in full: URL-based and
+                    // host:port-based lowerings meet at NetEventFromLowered.
+                    Assert.Empty(ir.Execs);
+                    Assert.Empty(ir.Opens);
+                    Assert.Empty(ir.Ingress);
+                    var dns = Assert.Single(ir.Egress);
+                    Assert.Equal("xn--bcher-kva.example", dns.DnsName);
+                    Assert.Empty(dns.IpAddresses);
+                    Assert.Equal(443, dns.Port);
+                    Assert.Equal("TCP", dns.Protocol);
+                    Assert.Empty(ir.Coverage.Quarantined);
+                    break;
                 case "dynamic-open-quarantine":
                     // The interpolated/identifier path must fail closed identically: no
                     // emitted open for it in any language, exactly one quarantined Open
