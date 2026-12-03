@@ -260,6 +260,24 @@ public class EquivalenceTests
                     Assert.Equal("UDP", udp.Protocol);
                     Assert.Empty(ir.Coverage.Quarantined);
                     break;
+                case "egress-ip-literal":
+                    // TDS 5.2/14.3: an IPv4-literal destination lands in
+                    // ipAddresses with NO dnsNames — uniform across every
+                    // catalog's egress family (URL-based and host:port-based
+                    // lowerings converge at the pipeline classification seam).
+                    // Contrasts with https-egress (DNS-shaped) so drift in the
+                    // ip-vs-dns split cannot hide. All 11 languages participate.
+                    // IPv6 literals quarantine in v1 (negative-corpus material).
+                    Assert.Empty(ir.Execs);
+                    Assert.Empty(ir.Opens);
+                    Assert.Empty(ir.Ingress);
+                    var ip = Assert.Single(ir.Egress);
+                    Assert.Equal("", ip.DnsName);
+                    Assert.Equal(new[] { "203.0.113.10" }, ip.IpAddresses);
+                    Assert.Equal(8080, ip.Port);
+                    Assert.Equal("TCP", ip.Protocol);
+                    Assert.Empty(ir.Coverage.Quarantined);
+                    break;
                 case "dynamic-open-quarantine":
                     // The interpolated/identifier path must fail closed identically: no
                     // emitted open for it in any language, exactly one quarantined Open

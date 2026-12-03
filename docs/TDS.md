@@ -331,7 +331,7 @@ scope:    { sutOnly | harness | ambiguous }
 | Bash | `curl`, `wget`, `nc` (literal `-u` flag → UDP), `ssh` | egress (`ssh` also candidate rulePolicy, Phase 2) |
 | C/C++ | `connect(2)` with constant `sockaddr` (SOCK_DGRAM socket setup → `protocol: UDP`), `getaddrinfo` with constant host; `listen(2)` | egress / ingress |
 
-DNS constants: lowercase, IDN → punycode (deterministic IDNA2008), FQDN trailing dot per spec recommendation.
+DNS constants: lowercase, IDN → punycode (deterministic IDNA2008), FQDN trailing dot per spec recommendation. IPv4-literal destinations are classified at the pipeline seam (uniform across every catalog's egress family, §14.3 egress-ip-literal): the literal lands in `egress[].ipAddresses[]` with no `dnsNames`. IPv6 literals quarantine in v1.
 
 ### 7.3 Path policy (the Windows↔POSIX seam)
 
