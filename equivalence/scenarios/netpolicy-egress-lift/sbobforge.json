@@ -1,0 +1,15 @@
+{
+  "packageType": "generic",
+  "packageName": "example/equiv-netpolicy-egress-lift",
+  "packageVersion": "1.0.0",
+  "namespace": "develapp",
+  "targetOs": "linux",
+  "architectures": [ "amd64" ],
+  "sutGlobs": [ "sut/**" ],
+  "testGlobs": [ "tests/**" ],
+  "netPolicies": [
+    { "id": "relay-destination-url", "match": "targetUrl", "emit": "⋯" },
+    { "id": "relay-destination-url-shell", "match": "$targetUrl", "emit": "⋯" }
+  ],
+  "allowParseError": []
+}
