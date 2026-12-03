@@ -1,0 +1,17 @@
+{
+  "packageType": "generic",
+  "packageName": "example/equiv-pathpolicy-placeholder-lift",
+  "packageVersion": "1.0.0",
+  "namespace": "develapp",
+  "targetOs": "linux",
+  "architectures": [ "amd64" ],
+  "sutGlobs": [ "sut/**" ],
+  "testGlobs": [ "tests/**" ],
+  "pathPolicies": [
+    { "match": "%PackageRoot%", "emit": "/app/⋯", "prefix": true },
+    { "match": "%ConfigDir%", "emit": "/etc/app/⋯", "prefix": true },
+    { "id": "caller-data-path", "match": "dataPath", "emit": "/*" },
+    { "id": "caller-data-path-php", "match": "$dataPath", "emit": "/*" }
+  ],
+  "allowParseError": []
+}
