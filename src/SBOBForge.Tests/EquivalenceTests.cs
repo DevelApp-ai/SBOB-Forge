@@ -334,6 +334,38 @@ public class EquivalenceTests
                     Assert.Equal(ResolutionTier.Literal, literalEgress.Tier);
                     Assert.Empty(ir.Coverage.Quarantined);
                     break;
+                case "pathpolicy-placeholder-lift":
+                    // TDS 7.3 tier P, the pre-#49 placeholder half of pathPolicies:
+                    // literal paths under declared placeholders map to wildcard
+                    // emissions (package root → /app/⋯, config → /etc/app/⋯ per
+                    // the tier table) with the static flags traveling. The third
+                    // site is the mode-dependent companion (#49/TDS 7.3): an
+                    // identifier-path open on a mode-dependent rule lifts through
+                    // its declared pathPolicies row to the spec 5.1 star-tail /*
+                    // with flags: [] (mode unconstrained — the rule has no static
+                    // flags). Participating: the 8 languages with a mode-dependent
+                    // open rule; java/powershell/bash are honest exclusions.
+                    Assert.Empty(ir.Execs);
+                    Assert.Empty(ir.Egress);
+                    Assert.Empty(ir.Ingress);
+                    Assert.Equal(3, ir.Opens.Count);
+                    Assert.Contains(ir.Opens, o => o.Path == "/app/⋯/cache/last.json"
+                        && o.Flags.SequenceEqual(new[] { "O_WRONLY", "O_CREAT", "O_TRUNC" })
+                        && o.Tier == ResolutionTier.Pattern);
+                    Assert.Contains(ir.Opens, o => o.Path == "/etc/app/⋯/settings.json"
+                        && o.Flags.SequenceEqual(new[] { "O_RDONLY" })
+                        && o.Tier == ResolutionTier.Pattern);
+                    var starTail = Assert.Single(ir.Opens, o => o.Path == "/*");
+                    Assert.Empty(starTail.Flags);
+                    Assert.Equal(ResolutionTier.Pattern, starTail.Tier);
+                    Assert.NotEmpty(starTail.Provenance);
+                    // The identifier is spelled as the quarantine site holds it:
+                    // bare "dataPath", but "$dataPath" in php (the token carries
+                    // the sigil) — two policy ids, same star-tail entry.
+                    Assert.All(starTail.Provenance, p => Assert.Contains(p.CatalogRuleId,
+                        new[] { "caller-data-path", "caller-data-path-php" }));
+                    Assert.Empty(ir.Coverage.Quarantined);
+                    break;
                 case "dynamic-open-quarantine":
                     // The interpolated/identifier path must fail closed identically: no
                     // emitted open for it in any language, exactly one quarantined Open
