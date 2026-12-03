@@ -401,6 +401,60 @@ public class EquivalenceTests
                         });
                     }
                     break;
+                case "delete-unrepresentable":
+                    // TDS 7.4: file deletion has no profile section — the sbob can
+                    // neither observe nor enforce deletes at the container
+                    // boundary — so the delete site lowers to kind
+                    // "unrepresentable" and surfaces only as a coverage row,
+                    // never a profile entry. The literal append sibling is the
+                    // only emitted behavior; coverage rows never reach the
+                    // emitted SBoB, so all variants stay byte-identical.
+                    Assert.Empty(ir.Execs);
+                    Assert.Empty(ir.Egress);
+                    Assert.Empty(ir.Ingress);
+                    var logOpen = Assert.Single(ir.Opens);
+                    Assert.Equal("/var/log/app.log", logOpen.Path);
+                    Assert.Equal(new[] { "O_WRONLY", "O_CREAT", "O_APPEND" }, logOpen.Flags);
+                    Assert.Empty(ir.Coverage.Quarantined);
+                    // Bash attributes the same delete site twice (SUT + test
+                    // provenance, the #62 bash double-attribution shape), so
+                    // the row count is per-language there — assert the rows,
+                    // not the count.
+                    Assert.NotEmpty(ir.Coverage.Unrepresentable);
+                    Assert.All(ir.Coverage.Unrepresentable, u => Assert.Equal("delete", u.Primitive));
+                    break;
+                case "mock-egress-shadow":
+                    // TDS 7.4: the SUT's egress-capable dependency is fully
+                    // injected, so no catalog rule fires in the SUT and nothing
+                    // emits egress; the test replaces the dependency with a
+                    // framework mock whose API never lowers, which the M7
+                    // classifier reports as a mock-shadowed coverage warning
+                    // instead of harness noise. The literal exec sibling keeps
+                    // the profile exercised and identical everywhere; the
+                    // coverage row never reaches the emitted SBoB.
+                    Assert.Empty(ir.Opens);
+                    Assert.Empty(ir.Egress);
+                    Assert.Empty(ir.Ingress);
+                    Assert.Empty(ir.Coverage.Quarantined);
+                    Assert.Empty(ir.Coverage.Unrepresentable);
+                    var statusRun = Assert.Single(ir.Execs);
+                    Assert.Equal("/usr/bin/git", statusRun.Path);
+                    Assert.Equal(new[] { "/usr/bin/git", "status" }, statusRun.Args);
+                    var expectedMockKind = output.Lang switch
+                    {
+                        "csharp" => "nsubstitute",
+                        "java" => "mockito",
+                        "python" => "unittest.mock",
+                        "go" => "gomock",
+                        "js" => "jest",
+                        "ts" => "vitest",
+                        "php" => "phpunit",
+                        "powershell" => "pester",
+                        _ => throw new InvalidOperationException($"unexpected mock-egress-shadow language: {output.Lang}")
+                    };
+                    var shadowed = Assert.Single(ir.Coverage.MockShadowed);
+                    Assert.Equal(expectedMockKind, shadowed.Kind);
+                    break;
                 case "dynamic-open-quarantine":
                     // The interpolated/identifier path must fail closed identically: no
                     // emitted open for it in any language, exactly one quarantined Open
