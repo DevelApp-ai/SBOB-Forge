@@ -1,0 +1,7 @@
+# netpolicy-egress-lift
+
+Equivalence: the SUT's egress destination is an identifier-valued variable (`targetUrl`), quarantined by the native Connect rule of each language, and the shared `sbobforge.json` declares the matching `netPolicies` rows. Every participating language lifts to the identical spec 5.7 any-peer entry — `egress: [ipAddresses: ["*"]]`, no dnsNames, no port, tier P with the policy id as the provenance rule — beside the sibling literal egress `(dns: api.example.com, port: 443, protocol: TCP)` that keeps the profile from section-shadowing (the dynamic-open-quarantine pairing; bare `⋯`/`*` never lands in dnsNames per the spec 5.8 conformance mapping). Variable-identity matching is the model: the policy declares the identifier exactly as the quarantine site holds it.
+
+Languages: all 11 (csharp, java, python, go, js, ts, php, powershell, bash, c, cpp) — each catalog's native Connect lowering (HttpClient.GetStringAsync, new URL, requests.get, http.Get, fetch, https.get, curl_init, Invoke-WebRequest -Uri, curl, getaddrinfo, asio resolver.resolve) passes the identifier into the quarantine candidate, so all lift.
+
+Two policy rows because the identifier is spelled as the quarantine site holds it: `targetUrl` in every language, `$targetUrl` in bash (the shell catalog's variable token carries the sigil; a quoted `"$targetUrl"` is an interpolated string and never lifts). The two ids map to the same any-peer entry, so the emitted SBoBs stay byte-identical.

@@ -295,6 +295,45 @@ public class EquivalenceTests
                     Assert.Equal("TCP", dns.Protocol);
                     Assert.Empty(ir.Coverage.Quarantined);
                     break;
+                case "netpolicy-egress-lift":
+                    // TDS 7.3 #49 netPolicies half: an identifier-valued Connect
+                    // destination lifts through the declared netPolicies row to
+                    // the spec 5.7 any-peer entry (ipAddresses: ["*"], no
+                    // dnsNames, no port — bare ⋯ never lands in dnsNames per the
+                    // spec 5.8 conformance mapping) at tier P with the policy id
+                    // as the provenance rule. The sibling literal egress keeps
+                    // the profile from section-shadowing (the
+                    // dynamic-open-quarantine pairing). All 11 languages lift:
+                    // every catalog's native Connect lowering passes the
+                    // identifier into the quarantine candidate.
+                    Assert.Empty(ir.Execs);
+                    Assert.Empty(ir.Opens);
+                    Assert.Empty(ir.Ingress);
+                    Assert.Equal(2, ir.Egress.Count);
+                    var anyPeer = Assert.Single(ir.Egress, n => n.IpAddresses.Contains("*"));
+                    Assert.Equal("", anyPeer.DnsName);
+                    Assert.Null(anyPeer.Port);
+                    Assert.Equal("TCP", anyPeer.Protocol);
+                    Assert.Equal(ResolutionTier.Pattern, anyPeer.Tier);
+                    // The policy declares the identifier exactly as the quarantine
+                    // site holds it: bare "targetUrl" everywhere, "$targetUrl" in
+                    // bash (the shell variable token carries the sigil). Bash
+                    // attaches one provenance row per attribution path
+                    // (SUT-site + test-site), so assert over all rows.
+                    Assert.NotEmpty(anyPeer.Provenance);
+                    Assert.All(anyPeer.Provenance, p =>
+                    {
+                        Assert.Equal(ResolutionTier.Pattern, p.Tier);
+                        Assert.Contains(p.CatalogRuleId,
+                            new[] { "relay-destination-url", "relay-destination-url-shell" });
+                    });
+                    var literalEgress = Assert.Single(ir.Egress, n => n.DnsName.Length > 0);
+                    Assert.Equal("api.example.com", literalEgress.DnsName);
+                    Assert.Equal(443, literalEgress.Port);
+                    Assert.Equal("TCP", literalEgress.Protocol);
+                    Assert.Equal(ResolutionTier.Literal, literalEgress.Tier);
+                    Assert.Empty(ir.Coverage.Quarantined);
+                    break;
                 case "dynamic-open-quarantine":
                     // The interpolated/identifier path must fail closed identically: no
                     // emitted open for it in any language, exactly one quarantined Open
